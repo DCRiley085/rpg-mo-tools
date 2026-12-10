@@ -10,7 +10,28 @@ const petCatalog=[{"id":0,"name":"No pet","slots":0,"aim":0,"power":0,"armor":0,
 const petStrengthScore=p=>p.aim/2+p.power/2+p.armor/3+p.magic;
 petCatalog.sort((a,b)=>petStrengthScore(a)-petStrengthScore(b)||(a.melee_block+a.magic_block)-(b.melee_block+b.magic_block)||a.name.localeCompare(b.name));
 const petById=new Map(petCatalog.map(p=>[String(p.id),p]));
-function setupPetCatalog(){const options=petCatalog.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' ('+p.slots+' slots)</option>').join('');$('petReference').innerHTML=options;$('petChoices').innerHTML=options;let saved={};try{saved=JSON.parse(localStorage.getItem('rpgmo-tower-pets')||'{}')}catch{}$('petReference').value=petById.has(saved.ref)?saved.ref:'5167';const ids=saved.ids||['5167','3520'];for(const o of $('petChoices').options)o.selected=ids.includes(o.value);$('petSwap').checked=saved.swap!==false;for(const k of ['petReference','petChoices','petSwap'])$(k).addEventListener('change',()=>{try{localStorage.setItem('rpgmo-tower-pets',JSON.stringify({ref:$('petReference').value,ids:[...$('petChoices').selectedOptions].map(o=>o.value),swap:$('petSwap').checked}))}catch{}renderTowers()});}
+function setupPetCatalog(){
+const options=petCatalog.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' ('+p.slots+' slots)</option>').join('');
+$('petReference').innerHTML=options;$('petChoices').innerHTML=options;
+let saved={};try{saved=JSON.parse(localStorage.getItem('rpgmo-tower-pets')||'{}')}catch{}
+$('petReference').value=petById.has(saved.ref)?saved.ref:'5167';
+const ids=saved.ids||['5167','3520'];for(const o of $('petChoices').options)o.selected=ids.includes(o.value);
+$('petSwap').checked=saved.swap!==false;
+function persist(){try{localStorage.setItem('rpgmo-tower-pets',JSON.stringify({ref:$('petReference').value,ids:[...$('petChoices').selectedOptions].map(o=>o.value),swap:$('petSwap').checked}))}catch{}}
+function refreshPicker(){
+const chosen=new Set([...$('petChoices').selectedOptions].map(o=>o.value)),query=$('petSearch').value.toLowerCase().trim(),matches=petCatalog.filter(p=>p.name.toLowerCase().includes(query));
+$('petSelected').innerHTML=petCatalog.filter(p=>chosen.has(String(p.id))).map(p=>'<button type="button" data-remove-pet="'+p.id+'" title="Remove from comparison">'+esc(p.name)+' ×</button>').join('')||'<span class="muted">No pets selected</span>';
+$('petSearchResults').innerHTML=matches.map(p=>'<label style="display:flex;align-items:center;gap:10px;padding:5px 2px;cursor:pointer"><input type="checkbox" data-pet-id="'+p.id+'" '+(chosen.has(String(p.id))?'checked':'')+' style="width:auto;margin:0"><span style="flex:1">'+esc(p.name)+'</span><small>'+p.slots+' slots</small></label>').join('')||'<p class="muted">No matching pets.</p>';
+$('petSearchCount').textContent=chosen.size+' selected · '+matches.length+' matching pets';
+}
+function toggle(id,checked){const opt=[...$('petChoices').options].find(o=>o.value===id);if(!opt)return;opt.selected=checked;persist();refreshPicker();renderTowers()}
+$('petSearch').addEventListener('input',e=>{e.stopPropagation();refreshPicker()});
+$('petSearchResults').addEventListener('change',e=>{if(e.target.dataset.petId!==undefined){e.stopPropagation();toggle(e.target.dataset.petId,e.target.checked)}});
+$('petSearchResults').addEventListener('input',e=>e.stopPropagation());
+$('petSelected').addEventListener('click',e=>{const b=e.target.closest('[data-remove-pet]');if(b)toggle(b.dataset.removePet,false)});
+for(const k of ['petReference','petSwap'])$(k).addEventListener('change',()=>{persist();renderTowers()});
+refreshPicker();
+}
 function petProfiles(){const ref=petById.get($('petReference').value)||petCatalog[0],delta=k=>Number($(k).value)||0;return [...$('petChoices').selectedOptions].map(o=>petById.get(o.value)).filter(Boolean).map(p=>({...p,acc:Math.max(0,num('statAcc')+(p.aim-ref.aim+delta('upgradeAim'))/2),str:Math.max(0,num('statStr')+(p.power-ref.power+delta('upgradePower'))/2),def:Math.max(0,num('statDef')+(p.armor-ref.armor+delta('upgradeArmor'))/3),totalMagic:Math.max(0,num('statMagic')+p.magic-ref.magic+delta('upgradeMagic')),block:Math.max(0,Math.min(100,num('statBlock')+p.melee_block-ref.melee_block)),magicBlock:Math.max(0,Math.min(100,num('statMagicBlock')+p.magic_block-ref.magic_block))}));}
 setupPetCatalog();
 // Spell ID mapping is provisional: validate against in-game combat analysis.
