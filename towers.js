@@ -57,7 +57,7 @@ return Math.max(0,Math.min(1,(integral(upper)-integral(lower))/w));
 }
 let e=0;for(let k=0;k<Math.ceil(max);k++)e+=tail(k);return e;
 }
-function petStage(m,p){const outgoing=physicalExpected(p.acc,p.str,m.defense)*(1-(m.meleeBlock||0)/100);const rounds=Math.ceil(m.hp/Math.max(.0001,outgoing));const physical=rounds*physicalExpected(m.accuracy,m.strength,p.def)*(1-p.block/100);let magic=0;for(const spell of m.spells||[]){const z=enemySpells[spell.id];if(!z)return {rounds,physical,magic:NaN};const casts=Math.floor(Math.max(0,rounds-1)*num('round',.1,60)/z.cd);magic+=casts*z.max*.625*Math.min(1,(m.magic+z.pen)/p.def)*(1-p.magicBlock/100)}return{rounds,physical,magic}}
+function petStage(m,p){const outgoing=physicalExpected(p.acc,p.str,m.defense)*(1-(m.meleeBlock||0)/100);const rounds=Math.ceil(m.hp/Math.max(.0001,outgoing));const physical=Math.max(0,rounds-1)*physicalExpected(m.accuracy,m.strength,p.def)*(1-p.block/100);let magic=0;for(const spell of m.spells||[]){const z=enemySpells[spell.id];if(!z)return {rounds,physical,magic:NaN};const casts=Math.floor(Math.max(0,rounds-1)*num('round',.1,60)/z.cd);magic+=casts*z.max*.625*Math.min(1,(m.magic+z.pen)/p.def)*(1-p.magicBlock/100)}return{rounds,physical,magic}}
 function renderEndurance(chain,id){
 const player=Math.floor(num('endPlayer')),start=num('endHP'),known=$('endPlayer').value!=='';const selected=petProfiles(),rows=[],details=[],comparisons=[];
 if(id!=='melee'){ $('endRows').innerHTML='';$('petDetails').innerHTML='';$('endNote').textContent='Automatic survival currently calibrated only for melee. Mage and hybrid require measured stats.';return }
