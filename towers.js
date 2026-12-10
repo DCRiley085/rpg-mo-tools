@@ -44,8 +44,20 @@ setupPetCatalog();
 $('upgradeReset').addEventListener('click',()=>{for(const k of ['upgradePower','upgradeAim','upgradeArmor','upgradeMagic'])$(k).value=0;save();renderTowers()});
 // Spell ID mapping is provisional: validate against in-game combat analysis.
 const enemySpells={6:{name:'Air Missile',max:9,pen:9,cd:5},9:{name:'Fire Missile',max:12,pen:12,cd:5},11:{name:'Air Wave',max:17,pen:14,cd:7}};
-function physicalExpected(acc,str,def){const d=def-acc,w=Math.max(0,str)/5;let sum=0;for(let i=0;i<256;i++){const h=w*(i+.5)/256;sum+=h*(d<=0?1:Math.min(1,(1+h)/d))}return sum/256}
-function petStage(m,p){const outgoing=physicalExpected(p.acc,p.str,m.defense)*(1-(m.meleeBlock||0)/100)*1.03;const rounds=Math.ceil(m.hp/Math.max(.0001,outgoing));const physical=rounds*physicalExpected(m.accuracy,m.strength,p.def)*(1-p.block/100);let magic=0;for(const spell of m.spells||[]){const z=enemySpells[spell.id];if(!z)return {rounds,physical,magic:NaN};const casts=Math.floor(Math.max(0,rounds-1)*num('round',.1,60)/z.cd);magic+=casts*z.max*.625*Math.min(1,(m.magic+z.pen)/p.def)*(1-p.magicBlock/100)}return{rounds,physical,magic}}
+// Expected positive, rounded damage from independent uniform attack and defense rolls.
+// Source: RPG MO Wiki / Defense, physical damage formula (2015).
+function physicalExpected(acc,str,def){
+const w=Math.max(0,str)/5,d=Math.max(0,def-acc),max=1+w;
+function tail(k){
+if(!w)return d?Math.max(0,Math.min(1,(1-k)/d)):Number(1>k);
+if(!d)return Math.max(0,Math.min(1,(max-k)/w));
+const upper=max-k,lower=1-k;
+function integral(x){if(x<=0)return 0;if(x>=d)return x-d/2;return x*x/(2*d)}
+return Math.max(0,Math.min(1,(integral(upper)-integral(lower))/w));
+}
+let e=0;for(let k=0;k<Math.ceil(max);k++)e+=tail(k);return e;
+}
+function petStage(m,p){const outgoing=physicalExpected(p.acc,p.str,m.defense)*(1-(m.meleeBlock||0)/100);const rounds=Math.ceil(m.hp/Math.max(.0001,outgoing));const physical=rounds*physicalExpected(m.accuracy,m.strength,p.def)*(1-p.block/100);let magic=0;for(const spell of m.spells||[]){const z=enemySpells[spell.id];if(!z)return {rounds,physical,magic:NaN};const casts=Math.floor(Math.max(0,rounds-1)*num('round',.1,60)/z.cd);magic+=casts*z.max*.625*Math.min(1,(m.magic+z.pen)/p.def)*(1-p.magicBlock/100)}return{rounds,physical,magic}}
 function renderEndurance(chain,id){
 const player=Math.floor(num('endPlayer')),start=num('endHP'),known=$('endPlayer').value!=='';const selected=petProfiles(),rows=[],details=[],comparisons=[];
 if(id!=='melee'){ $('endRows').innerHTML='';$('petDetails').innerHTML='';$('endNote').textContent='Automatic survival currently calibrated only for melee. Mage and hybrid require measured stats.';return }
