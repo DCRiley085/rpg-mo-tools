@@ -20,12 +20,19 @@ $('petSwap').checked=saved.swap!==false;
 function persist(){try{localStorage.setItem('rpgmo-tower-pets',JSON.stringify({ref:$('petReference').value,ids:[...$('petChoices').selectedOptions].map(o=>o.value),swap:$('petSwap').checked}))}catch{}}
 function refreshPicker(){
 const chosen=new Set([...$('petChoices').selectedOptions].map(o=>o.value)),query=$('petSearch').value.toLowerCase().trim(),matches=petCatalog.filter(p=>p.name.toLowerCase().includes(query));
-$('petSelected').innerHTML=petCatalog.filter(p=>chosen.has(String(p.id))).map(p=>'<button type="button" data-remove-pet="'+p.id+'" title="Remove from comparison">'+esc(p.name)+' ×</button>').join('')||'<span class="muted">No pets selected</span>';
+$('petSelected').innerHTML=petCatalog.filter(p=>chosen.has(String(p.id))).map(p=>'<button type="button" data-remove-pet="'+p.id+'" title="Remove from comparison">'+esc(p.name)+' ×</button>').join('')||'';
 $('petSearchResults').innerHTML=matches.map(p=>'<label style="display:flex;align-items:center;gap:10px;padding:5px 2px;cursor:pointer"><input type="checkbox" data-pet-id="'+p.id+'" '+(chosen.has(String(p.id))?'checked':'')+' style="width:auto;margin:0"><span style="flex:1">'+esc(p.name)+'</span><small>'+p.slots+' slots</small></label>').join('')||'<p class="muted">No matching pets.</p>';
 $('petSearchCount').textContent=chosen.size+' selected · '+matches.length+' matching pets';
 }
-function toggle(id,checked){const opt=[...$('petChoices').options].find(o=>o.value===id);if(!opt)return;opt.selected=checked;persist();refreshPicker();renderTowers()}
-$('petSearch').addEventListener('input',e=>{e.stopPropagation();refreshPicker()});
+function toggle(id,checked){const opt=[...$('petChoices').options].find(o=>o.value===id);if(!opt)return;opt.selected=checked;persist();const scroll=$('petSearchResults').scrollTop;refreshPicker();$('petSearchResults').scrollTop=scroll;const box=$('petSearchResults').querySelector('[data-pet-id="'+id+'"]');if(box&&!$('petDropdown').hidden)box.focus({preventScroll:true});renderTowers()}
+function setPickerOpen(open){$('petDropdown').hidden=!open;$('petSearch').setAttribute('aria-expanded',String(open));$('petPickerToggle').setAttribute('aria-expanded',String(open));$('petPickerToggle').textContent=open?'▴':'▾';if(open)refreshPicker()}
+$('petSearch').addEventListener('focus',()=>setPickerOpen(true));
+$('petSearch').addEventListener('click',()=>setPickerOpen(true));
+$('petSearch').addEventListener('input',e=>{e.stopPropagation();setPickerOpen(true)});
+$('petPickerToggle').addEventListener('click',()=>{const open=$('petDropdown').hidden;setPickerOpen(open);if(open)$('petSearch').focus()});
+$('petPicker').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();setPickerOpen(false);$('petPickerToggle').focus()}});
+document.addEventListener('pointerdown',e=>{if(!$('petPicker').contains(e.target))setPickerOpen(false)});
+$('petPicker').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('petPicker').contains(e.relatedTarget))setPickerOpen(false)});
 $('petSearchResults').addEventListener('change',e=>{if(e.target.dataset.petId!==undefined){e.stopPropagation();toggle(e.target.dataset.petId,e.target.checked)}});
 $('petSearchResults').addEventListener('input',e=>e.stopPropagation());
 $('petSelected').addEventListener('click',e=>{const b=e.target.closest('[data-remove-pet]');if(b)toggle(b.dataset.removePet,false)});
